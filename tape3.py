@@ -12,7 +12,7 @@ from datetime import datetime
 # ============================================================
 # Serial Communication Setup
 # ============================================================
-SERIAL_PORT = 'COM6'
+SERIAL_PORT = '/dev/ttyUSB0'
 BAUD_RATE = 115200
 try:
     ser = serial.Serial(SERIAL_PORT, BAUD_RATE, timeout=1)

@@ -1,4 +1,3 @@
-// Rotations sketch (version 02) plus an immediate stop: type S and press Enter during a move.
 const int STEP_PIN = D5;
 const int DIR_PIN  = D6;
 
@@ -15,33 +14,19 @@ void setup() {
   digitalWrite(DIR_PIN, LOW);
   delay(500);
   Serial.println();
-  Serial.println("Ready. Enter: <rotations> <CW|CCW>   e.g. 5 CW   (S = stop)");
+  Serial.println("Ready. Enter: <rotations> <CW|CCW>   e.g. 5 CW");
 }
 
-// returns true if an S/s character has arrived
-bool stopRequested() {
-  while (Serial.available()) {
-    char c = Serial.read();
-    if (c == 'S' || c == 's') return true;
-  }
-  return false;
-}
-
-// returns the number of steps actually taken
-long moveSteps(long steps, bool cw) {
+void moveSteps(long steps, bool cw) {
   digitalWrite(DIR_PIN, cw ? CW_LEVEL : !CW_LEVEL);
   delayMicroseconds(10);              // direction setup time
-  long i;
-  for (i = 0; i < steps; i++) {
-    if (Serial.available() && stopRequested()) break;   // stop immediately
+  for (long i = 0; i < steps; i++) {
     digitalWrite(STEP_PIN, HIGH);
     delayMicroseconds(10);            // pulse width (at least ~5 us)
     digitalWrite(STEP_PIN, LOW);
     delayMicroseconds(STEP_DELAY_US);
     if ((i & 0xFF) == 0) yield();     // keeps the ESP8266 watchdog happy
   }
-  digitalWrite(STEP_PIN, LOW);
-  return i;
 }
 
 void loop() {
@@ -51,11 +36,6 @@ void loop() {
   line.trim();
   line.toUpperCase();
   if (line.length() == 0) return;
-
-  if (line == "S") {
-    Serial.println("Nothing running");
-    return;
-  }
 
   int sp = line.indexOf(' ');
   if (sp < 0) {
@@ -86,13 +66,6 @@ void loop() {
   Serial.print(" rotations ");
   Serial.println(cw ? "CW" : "CCW");
 
-  long done = moveSteps(steps, cw);
-
-  if (done < steps) {
-    Serial.print("Stopped after ");
-    Serial.print((float)done / STEPS_PER_REV);
-    Serial.println(" rotations");
-  } else {
-    Serial.println("Done");
-  }
+  moveSteps(steps, cw);
+  Serial.println("Done");
 }

@@ -17,7 +17,6 @@ BAUD_RATE = 115200
 try:
     ser = serial.Serial(SERIAL_PORT, BAUD_RATE, timeout=1)
 except Exception as e:
-    ser = None
     print(f"Error opening serial port: {e}")
 
 
@@ -39,41 +38,8 @@ except Exception as e:
 #   sigma(L) = 0.004 + 0.00014 * L
 # ============================================================
 
-# NOTE: the old values (-0.013 / 0.99979) were measured on the previous drive
-# system and do NOT apply to the ESP8266 + TB6600 stepper setup. They are set to
-# "no correction" (0 / 1) until you measure this machine and refit them.
-# Fix any scale error first by calibrating STEPS_PER_MM in the ESP8266 firmware.
-REGRESSION_INTERCEPT = 0.0       # mm
-REGRESSION_SLOPE     = 1.0       # dimensionless
-
-# ------------------------------------------------------------
-# FIRMWARE SCALE CORRECTION
-# The ESP8266 firmware assumes 800 steps/mm, but this machine really needs
-# about 400 (a 10 mm command moved 20 mm). The firmware cannot be re-uploaded,
-# so mm are converted here, both when sending and when reading back.
-#
-# To fine-tune: command a long move, measure it, then set
-#     ACTUAL_STEPS_PER_MM = old value * commanded / measured
-# If the firmware or the TB6600 DIP switches are ever changed, update these.
-# ------------------------------------------------------------
-FIRMWARE_STEPS_PER_MM = 800.0    # value compiled into the firmware
-ACTUAL_STEPS_PER_MM   = 400.0    # true value for this machine
-FIRMWARE_SCALE = ACTUAL_STEPS_PER_MM / FIRMWARE_STEPS_PER_MM
-
-# Travel limits in REAL mm, checked here because the firmware's own 0..920
-# limit is in its wrong units (it would allow about 1840 mm of real travel).
-MIN_TRAVEL_MM = 0.0
-MAX_TRAVEL_MM = 920.0            # set to the machine's real travel
-
-
-def to_firmware_mm(real_mm: float) -> float:
-    """Real mm -> the mm value the firmware must be given."""
-    return real_mm * FIRMWARE_SCALE
-
-
-def from_firmware_mm(firmware_mm: float) -> float:
-    """mm value reported by the firmware -> real mm."""
-    return firmware_mm / FIRMWARE_SCALE
+REGRESSION_INTERCEPT = -0.013    # mm   (recomputed with corrected 920 data)
+REGRESSION_SLOPE     = 0.99979   # dimensionless
 
 
 def predicted_measured(commanded_mm: float) -> float:
@@ -238,27 +204,6 @@ class StepperControlApp:
                                      relief=tk.FLAT, padx=5, pady=2)
         self.send_button.pack(side=tk.LEFT, padx=2)
 
-        self.relative_var = tk.BooleanVar(value=False)
-        self.relative_check = tk.Checkbutton(
-            self.distance_frame, text="Relative",
-            variable=self.relative_var,
-            fg="white", bg="#1e1e1e", selectcolor="#2d2d2d",
-            activebackground="#1e1e1e", activeforeground="white",
-            font=("Arial", 9))
-        self.relative_check.pack(side=tk.LEFT, padx=2)
-
-        self.stop_button = tk.Button(self.distance_frame, text="Stop",
-                                     command=self.send_stop,
-                                     font=("Arial", 10), bg="#D9534F", fg="white",
-                                     relief=tk.FLAT, padx=5, pady=2)
-        self.stop_button.pack(side=tk.LEFT, padx=2)
-
-        self.zero_button = tk.Button(self.distance_frame, text="Zero",
-                                     command=self.send_zero,
-                                     font=("Arial", 10), bg="#6c757d", fg="white",
-                                     relief=tk.FLAT, padx=5, pady=2)
-        self.zero_button.pack(side=tk.LEFT, padx=2)
-
         self.comp_label = tk.Label(self.distance_frame, text="Cmd: —",
                                    fg="#FFD166", bg="#1e1e1e",
                                    font=("Arial", 9, "italic"))
@@ -320,11 +265,6 @@ class StepperControlApp:
                                        fg="white", bg="#1e1e1e",
                                        font=("Arial", 12, "bold"))
         self.position_label.pack(pady=2)
-
-        self.fw_label = tk.Label(self.position_frame, text="",
-                                 fg="#aaaaaa", bg="#1e1e1e",
-                                 font=("Arial", 9))
-        self.fw_label.pack()
 
         # ----------------------------
         # Data Grid
@@ -429,39 +369,7 @@ class StepperControlApp:
                             "Calibration data has been saved successfully!")
 
     # ------------------------------------------------------------------
-    # Serial helper
-    # ------------------------------------------------------------------
-    def _send_line(self, text: str) -> bool:
-        if ser is None or not ser.is_open:
-            messagebox.showerror("Serial error",
-                                 f"Serial port {SERIAL_PORT} is not open.")
-            return False
-        try:
-            ser.write((text + "\n").encode())
-            return True
-        except Exception as e:
-            print(f"Error writing to serial: {e}")
-            messagebox.showerror("Serial error", str(e))
-            return False
-
-    def send_stop(self):
-        """Decelerate and stop the motor."""
-        self._send_line("X")
-
-    def send_zero(self):
-        """Declare the current motor position to be 0 mm."""
-        if self._send_line("Z"):
-            self.baseline = 0.0
-            self.target = None
-            self.commanded_target = None
-
-    # ------------------------------------------------------------------
     # Send distance — WITH SYMMETRIC BIDIRECTIONAL COMPENSATION
-    #
-    # Protocol to the ESP8266 (mm, signed, one command per line):
-    #   G<mm>  go to absolute position   (default mode)
-    #   R<mm>  move relative to current position  ("Relative" ticked)
-    #   X      stop        Z  set current position to 0
     # ------------------------------------------------------------------
     def send_distance(self):
         raw = self.distance_entry.get().strip()
@@ -475,9 +383,7 @@ class StepperControlApp:
                                  f"'{raw}' is not a valid number.")
             return
 
-        relative = self.relative_var.get()
-
-        # Apply symmetric inverse regression (to the distance actually travelled)
+        # Apply symmetric inverse regression
         commanded = compensated_command(desired)
 
         # Predicted outcome (signed)
@@ -486,37 +392,26 @@ class StepperControlApp:
         err_pred = predicted - desired
         band_low, band_high = confidence_band(abs(desired), k=2.0)
 
-        start_pos = self.current_position
-        end_pos = (start_pos + desired) if relative else desired
-        # Small tolerance so position rounding cannot block a move to a limit
-        if not (MIN_TRAVEL_MM - 0.005 <= end_pos <= MAX_TRAVEL_MM + 0.005):
-            messagebox.showerror(
-                "Out of range",
-                f"This move would end at {end_pos:.3f} mm.\n"
-                f"Allowed range: {MIN_TRAVEL_MM:g} to {MAX_TRAVEL_MM:g} mm.")
+        # Send
+        try:
+            ser.write((f"{commanded:.4f}\n").encode())
+        except Exception as e:
+            print(f"Error writing to serial: {e}")
+            messagebox.showerror("Serial error", str(e))
             return
 
-        firmware_mm = to_firmware_mm(commanded)
-        if not self._send_line(f"{'R' if relative else 'G'}{firmware_mm:.4f}"):
-            return
-
-        # For the progress bar: baseline = where this move starts,
-        # target = where it should end (nominal, uncompensated).
-        self.baseline = start_pos
-        self.target = end_pos
+        self.target = desired
         self.commanded_target = commanded
 
         direction = "TO" if desired >= 0 else "FRO"
-        mode = "rel" if relative else "abs"
         self.comp_label.config(
-            text=(f"Cmd: {commanded:+.4f} mm {mode} "
+            text=(f"Cmd: {commanded:+.4f} mm  "
                   f"(Δ {commanded - desired:+.4f}, {direction})")
         )
 
-        print(f"[COMP] mode={mode} dir={direction} | "
+        print(f"[COMP] dir={direction} | "
               f"desired={desired:+.4f} mm | "
               f"commanded={commanded:+.4f} mm | "
-              f"sent to firmware={firmware_mm:+.4f} | "
               f"predicted={predicted:+.4f} mm | "
               f"residual~{err_pred:+.4f} mm | "
               f"95% band=[{band_low:+.4f},{band_high:+.4f}] mm")
@@ -528,25 +423,16 @@ class StepperControlApp:
         while True:
             try:
                 time.sleep(0.0005)
-                if ser is None or not ser.is_open:
-                    time.sleep(0.5)
-                    continue
                 if ser.in_waiting > 0:
-                    line = ser.readline().decode(errors="ignore").strip()
-                    if not line:
-                        continue
+                    line = ser.readline().decode().strip()
                     try:
-                        reading = from_firmware_mm(float(line))
+                        reading = float(line)
                     except ValueError:
-                        # Non-numeric line = firmware message (OK / ERR / DONE ...)
-                        print(f"[ESP8266] {line}")
-                        self.root.after(0, self.fw_label.config,
-                                        {"text": f"ESP8266: {line}"})
                         continue
                     self.current_position = reading
-                    self.root.after(
-                        0, self.position_label.config,
-                        {"text": f"Current Position: {reading:.4f} mm"})
+                    self.position_label.config(
+                        text=f"Current Position: {reading:.4f} mm"
+                    )
                     if len(self.calibration_readings) < 3:
                         self.calibration_readings.append(reading)
                         if len(self.calibration_readings) == 3:
@@ -621,7 +507,7 @@ class StepperControlApp:
     # ------------------------------------------------------------------
     def on_close(self):
         self.cap.release()
-        if ser is not None and ser.is_open:
+        if 'ser' in globals() and ser.is_open:
             ser.close()
         self.root.destroy()
 
