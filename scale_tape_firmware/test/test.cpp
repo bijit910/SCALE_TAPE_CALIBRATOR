@@ -7,7 +7,7 @@
 #include <cstring>
 #include <deque>
 #include <string>
-enum { LOW, HIGH, OUTPUT };
+enum { LOW, HIGH, OUTPUT, INPUT_PULLUP };
 long position = 0, pulses = 0;       // what the motor really did
 int dirLevel = LOW, stepLevel = LOW;
 long injectAt = -1; std::string inject;
@@ -21,6 +21,12 @@ struct {
   void feed(const std::string &s) { in.insert(in.end(), s.begin(), s.end()); }
 } Serial;
 void pinMode(int, int) {}
+long railPlus = 1L << 30, railMinus = -(1L << 30);   // where the end switches are
+int noisyReads = 0;
+int digitalRead(int pin) {
+  if (noisyReads > 0) { noisyReads--; return LOW; }
+  return (pin == 5 ? position >= railPlus : position <= railMinus) ? LOW : HIGH;
+}
 void delayMicroseconds(int) {}
 void digitalWrite(int pin, int v) {
   if (pin == 12) dirLevel = v;
@@ -70,10 +76,19 @@ int main() {
   assert(position == 640); run(".5\n"); assert(position == 640 + 16320); run("-26.5\n");
   assert(position == 0);
 
-  for (auto bad : {"abc\n", "5mm\n", "nan\n", "inf\n", "1000.1\n", "-9200\n",
+  for (auto bad : {"abc\n", "5mm\n", "nan\n", "inf\n", "1001.1\n", "-9200\n",
                    "1111111111111111111111111\n"})
     assert(has(run(bad), "ERR") && position == 0);
   o = run("0.0000\n"); assert(position == 0 && !has(o, "-") && !has(o, "ERR"));
+  run("1000.2231\n"); assert(position == 640143); run("-1000.2231\n");   // 1000 mm, compensated
+
+  railPlus = 1000; railMinus = -500;                 // end switches
+  o = run("50\n"); assert(position == 1000 && ends(o, "ERR end of rail\n1.5625\n"));
+  run("1\n"); assert(position == 1000);              // no further that way
+  run("-1.5625\n"); assert(position == 0);           // but back is fine
+  run("-50\n"); assert(position == -500); run("0.78125\n"); assert(position == 0);
+  railPlus = 1L << 30; railMinus = -(1L << 30);
+  noisyReads = 2; run("1\n"); assert(position == 640); run("-1\n");
   run("\r\n1\r\n"); assert(position == 640);
   puts("all firmware tests passed");
 }
