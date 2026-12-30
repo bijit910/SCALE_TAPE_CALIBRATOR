@@ -15,11 +15,9 @@ from datetime import datetime
 SERIAL_PORT = '/dev/ttyUSB0'
 BAUD_RATE = 115200
 
-# Moves are sent as a plain number, which is what the firmware on the board accepts.
-# Set this to the firmware's stop command (e.g. "X") ONLY after checking its code:
-# firmware that doesn't know the command may read it as 0 and start a move.
-# While it is None the Stop button is disabled.
-STOP_COMMAND = None
+# Moves are sent as a plain number. STOP needs scale_tape_firmware on the board:
+# the original firmware ignores it and keeps moving. None disables the button.
+STOP_COMMAND = "X"
 
 # Genesys Logic, Inc. Camera (USB ID 05e3:0510). This by-id name stays the same
 # when the camera is replugged, unlike /dev/videoN.
@@ -117,6 +115,7 @@ class StepperControlApp:
         self.target = None
         self.commanded_target = None
         self.current_position = 0.0
+        self.previous_target = None   # (target, command) to restore if a move is refused
         self.firmware_error = None    # set by serial thread, shown by the UI loop
 
         # Reading entry variables
@@ -432,6 +431,7 @@ class StepperControlApp:
             messagebox.showerror("Serial error", str(e))
             return
 
+        self.previous_target = (self.target, self.commanded_target)
         self.target = desired
         self.commanded_target = commanded
 
@@ -515,6 +515,9 @@ class StepperControlApp:
         if self.firmware_error is not None:
             self.comp_label.config(text=f"Firmware: {self.firmware_error}")
             self.firmware_error = None
+            if self.previous_target is not None:
+                self.target, self.commanded_target = self.previous_target
+                self.previous_target = None
 
         self.calib_canvas.delete("all")
         cw, ch = self.canvas_width * 2, 50
