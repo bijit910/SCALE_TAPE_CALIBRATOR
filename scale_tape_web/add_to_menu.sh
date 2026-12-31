@@ -13,7 +13,7 @@ Name=Scale Calibrate
 Comment=Opens the scale calibrator's website with the camera
 Exec="$here/ScaleCalibrate"
 Icon=$here/icon/icon.png
-StartupWMClass=ScaleCalibrate
+StartupWMClass=Scalecalibrate
 Categories=Utility;
 EOF
 echo "Added: $entry"
