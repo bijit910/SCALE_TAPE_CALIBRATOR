@@ -5,13 +5,16 @@
 //   12.3456   move that many mm from where the scale is now; negative = back
 //   X         stop now
 // Reports: signed distance travelled in the current move, in mm.
+// Optional end switches (normally open, to GND): D1 at the + end, D2 at the - end.
 // Errors start with "ERR", which the app shows in its window.
 
 const int STEP_PIN = 14;   // D5
 const int DIR_PIN  = 12;   // D6
+const int END_PLUS_PIN  = 5;   // D1
+const int END_MINUS_PIN = 4;   // D2
 
 const float STEPS_PER_MM = 640.0;    // TB6600 at 1/32 (SW1-SW3 all OFF)
-const float MAX_MOVE_MM  = 1000.0;   // longest single move; catches typing mistakes
+const float MAX_MOVE_MM  = 1001.0;   // longest single move; catches typing mistakes
 const int   REPORT_EVERY = 10;       // steps
 
 char line[24];
@@ -57,6 +60,15 @@ void report(long signedSteps) {
   Serial.println(signedSteps / STEPS_PER_MM, 4);
 }
 
+// Checked three times so electrical noise does not count as a pressed switch.
+bool atEnd(int dir) {
+  for (int i = 0; i < 3; i++) {
+    if (digitalRead(dir > 0 ? END_PLUS_PIN : END_MINUS_PIN) == HIGH) return false;
+    delayMicroseconds(5);
+  }
+  return true;
+}
+
 void moveMM(float mm) {
   int dir = mm < 0 ? -1 : 1;
   long steps = round(fabs(mm) * STEPS_PER_MM);
@@ -68,6 +80,10 @@ void moveMM(float mm) {
   long done = 0;
   bool stopped = false;
   while (done < steps && !stopped) {
+    if (atEnd(dir)) {
+      Serial.println("ERR end of rail");
+      break;
+    }
     digitalWrite(STEP_PIN, HIGH);
     delayMicroseconds(200);
     digitalWrite(STEP_PIN, LOW);
@@ -88,6 +104,8 @@ void moveMM(float mm) {
 void setup() {
   pinMode(DIR_PIN, OUTPUT);
   pinMode(STEP_PIN, OUTPUT);
+  pinMode(END_PLUS_PIN, INPUT_PULLUP);
+  pinMode(END_MINUS_PIN, INPUT_PULLUP);
   Serial.begin(115200);
   Serial.println("\nEnter distance in mm:");
 }

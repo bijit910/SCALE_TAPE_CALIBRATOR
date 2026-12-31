@@ -1,1 +1,4 @@
 firmware_backup/*.bin
+calibration_logs/
+dist/
+__pycache__/
