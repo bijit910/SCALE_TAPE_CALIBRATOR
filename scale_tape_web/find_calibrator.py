@@ -41,6 +41,16 @@ def find(network, seconds=3):
     return sorted(found)
 
 
+def search():
+    """Look in this computer's network, then in the calibrator's own hotspot,
+    which is not the main network if there is also a cable."""
+    try:
+        found = find(my_network())
+    except OSError:
+        found = []
+    return found or find("192.168.4")
+
+
 if __name__ == "__main__":
     try:
         network = sys.argv[1].rstrip(".") if len(sys.argv) > 1 else my_network()

@@ -54,8 +54,8 @@ not with `scale_tape_emc_UI.py`.
 
 ![Calibrate page during a move](scale_tape_web/preview/calibrate-light.png)
 
-More in `scale_tape_web/preview/`: dark theme, the switch between them,
-Network page and phone.
+The camera picture needs the app below. More in `scale_tape_web/preview/`: dark
+theme, the switch between them, Network page and phone.
 
 1. Upload `scale_tape_web/scale_tape_web.ino` (board "NodeMCU 1.0", or
    "Generic ESP8266" with flash mode DOUT if that does not start).
@@ -65,18 +65,33 @@ Network page and phone.
 4. On a computer in that Wi-Fi, `python3 scale_tape_web/find_calibrator.py`
    prints the address.
 
-**With the USB camera:** plug it into the computer you use for the website, join
-the same Wi-Fi or the hotspot, and run
+**With the USB camera:** use a one-click app from `scale_tape_web/`. Nothing has to
+be installed.
 
-    python3 scale_tape_web/open_website.py
+| Computer | File |
+|---|---|
+| Linux | `ScaleCalibrate` |
+| Windows | `ScaleCalibrate.exe` |
 
-It opens the website at http://localhost:8765. Press *Show camera* and allow it.
-Browsers do not allow a camera at the board's own address. Only Python is needed.
+![Window of the one-click app](scale_tape_web/preview/app-window.png)
+
+1. Plug the camera into this computer and join the hotspot, or the Wi-Fi the
+   scale is in.
+2. Double-click the app. It finds the scale and opens http://localhost:8765 in
+   your default browser.
+3. Press *Show camera* and allow it. Keep the app's window open meanwhile.
+
+The app is needed because browsers do not allow a camera at the board's own
+address. If Linux does not start it after a download: `chmod +x ScaleCalibrate`.
+Windows may warn about an unknown app: *More info*, *Run anyway*.
+Without the app: `python3 scale_tape_web/open_website.py`. To build both apps again
+after changing it (needs only Docker): `scale_tape_web/build_apps.sh`.
 
 **Desktop app:** `python3 scale_tape_web/scale_tape_web_app.py` works by USB cable
 or, without one, over the network, also while the website is open. Both show the
 same move; the board accepts one move at a time.
 
+Good to know:
 
 - The motor stops if no page or app has been in contact for 3 seconds: browser closed,
   phone locked, Wi-Fi lost. Resume continues the move.
@@ -85,7 +100,8 @@ same move; the board accepts one move at a time.
 - If the calibration changes, change it in `scale_tape_emc_UI.py` **and**
   `scale_tape_web/motion.h`.
 
-Tests of the motor control and of the app's link:
+Tests of the motor control, the desktop app's link and the one-click app:
 
     python3 scale_tape_web/test/test_app.py
+    python3 scale_tape_web/test/test_open_website.py
     g++ -o /tmp/webtest scale_tape_web/test/test.cpp && /tmp/webtest

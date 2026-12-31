@@ -27,7 +27,7 @@ import serial
 from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageTk
 from serial.tools import list_ports
 
-from find_calibrator import find, my_network
+from find_calibrator import search
 
 # ============================================================
 # Devices  (found by USB ID, so the port or camera number may change)
@@ -136,7 +136,7 @@ class Link(threading.Thread):
                 return
             port.close()
             print("The board on USB does not answer: is scale_tape_web.ino on it?")
-        addresses = find(my_network())
+        addresses = search()
         if addresses:
             self.status = self.ask_web(addresses[0], "status")
             self.ask = lambda command: self.ask_web(addresses[0], command)
