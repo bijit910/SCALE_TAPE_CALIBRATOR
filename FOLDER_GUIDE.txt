@@ -1,5 +1,5 @@
-SCALE TAPE CALIBRATOR - FOLDER GUIDE
-====================================
+EMC SCALE TAPE CALIBRATOR - FOLDER GUIDE
+========================================
 
 This guide explains what each folder and file is for, and which one you need.
 README.md has the short instructions and the wiring.
