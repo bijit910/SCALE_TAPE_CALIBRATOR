@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="scale_tape_web/preview/banner.svg" alt="Scale Tape Calibrator: a glass ruler slides under a round lens at sunset" width="100%">
+  <img src="scale_tape_web/preview/banner.svg" alt="EMC Scale Tape Calibrator: a glass ruler slides under a round lens at sunset" width="100%">
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="scale_tape_web/preview/demo.webp" alt="The website: a 12 mm move is started, stopped, resumed and finished while the theme changes from day to night" width="896">
+  <img src="scale_tape_web/preview/demo.webp" alt="The website: a 12 mm move is started, stopped, resumed and finished while the theme changes from night to day" width="896">
 </p>
 
 ## How it works
@@ -45,7 +45,8 @@ Wiring, speed and calibration values are the same in both.
 
 ## Web version
 
-The ESP8266 serves its own website.
+The ESP8266 serves its own website. It opens in dark mode; the switch at the top
+right changes to light until you reload the page.
 
 1. Upload `scale_tape_web/scale_tape_web.ino` (board "NodeMCU 1.0", or "Generic
    ESP8266" with flash mode DOUT if that does not start).
