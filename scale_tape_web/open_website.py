@@ -23,6 +23,7 @@ from find_calibrator import search
 PORT = 8765    # always the same, so the browser remembers the camera permission
 URL = f"http://localhost:{PORT}"
 NAME = "ScaleCalibrate"
+FOLDER = os.path.dirname(os.path.abspath(__file__))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -104,12 +105,12 @@ def already_running():
     except (OSError, http.client.HTTPException):
         ours = False
     if not ours:
-        messagebox.showerror("Scale Calibrate", f"Another program is using port {PORT}. "
+        messagebox.showerror("EMC Scale Tape Calibrator", f"Another program is using port {PORT}. "
                              "Close it, or restart the computer, and try again.")
     elif status == 200:
         webbrowser.open(URL)
     else:
-        messagebox.showinfo("Scale Calibrate", "This is already open in another window, "
+        messagebox.showinfo("EMC Scale Tape Calibrator", "This is already open in another window, "
                             "which is still looking for the scale.")
 
 
@@ -117,6 +118,10 @@ def window(root):
     INK, SKY, PEACH = "#1b2a45", "#dfe8f6", "#ffb088"
     root.configure(bg=SKY, padx=28, pady=24)
     root.resizable(False, False)
+    logo = os.path.join(FOLDER, "icon", "logo.png")
+    if os.path.exists(logo):
+        root.logo = tk.PhotoImage(file=logo).subsample(2)    # Tk needs it kept
+        tk.Label(root, image=root.logo, bg=SKY).pack(anchor="w", pady=(0, 12))
     state = tk.Label(root, bg=SKY, fg=INK, font=("TkDefaultFont", 14, "bold"))
     hint = tk.Label(root, bg=SKY, fg=INK, justify="left", anchor="nw",
                     width=52, height=4)
@@ -159,7 +164,10 @@ def main():
             os.environ["LD_LIBRARY_PATH"] = original
     signal.signal(signal.SIGINT, signal.SIG_DFL)    # Ctrl+C in a terminal
     root = tk.Tk(className=NAME)
-    root.title("Scale Calibrate")
+    root.title("EMC Scale Tape Calibrator")
+    icon = os.path.join(FOLDER, "icon", "icon.png")
+    if os.path.exists(icon):    # the script also works without the folder
+        root.iconphoto(True, tk.PhotoImage(file=icon))
     try:
         server = Website(("127.0.0.1", PORT), Handler)
     except OSError:

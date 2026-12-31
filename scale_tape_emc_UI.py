@@ -450,7 +450,10 @@ class GlassButton(tk.Canvas):
 class StepperControlApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Scale Tape Calibration")
+        self.root.title("EMC Scale Tape Calibrator")
+        logo = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                       "scale_tape_web", "icon", "logo.png"))
+        self.logo = ImageTk.PhotoImage(logo.convert("RGBA").resize((67, 40), Image.LANCZOS))
         self.root.geometry("1280x740")
         self.root.minsize(1120, 680)
         pick_font()
@@ -683,7 +686,8 @@ class StepperControlApp:
                       (margin, strip_y, w - 2 * margin, strip)]
 
         # Top bar
-        self.text(margin + 4, 46, "Scale Tape Calibration", 25, weight="bold",
+        self.canvas.create_image(margin, 46, image=self.logo, anchor="w")
+        self.text(margin + 81, 46, "EMC Scale Tape Calibrator", 25, weight="bold",
                   anchor="w")
         button(self.submit_button, w - margin - 136, 26, 136, 40)
         button(self.theme_button, w - margin - 136 - 10 - 124, 26, 124, 40)
