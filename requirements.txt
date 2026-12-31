@@ -1,4 +1,12 @@
-pyserial==3.5
-pillow==13.0.0
-opencv-python-headless==5.1.0.95
-numpy==2.6.0
+# For the two desktop apps:
+#   scale_tape_emc_UI.py                  (USB version)
+#   scale_tape_web/scale_tape_web_app.py  (web version)
+# Install:  pip install -r requirements.txt
+#
+# The one-click app and scale_tape_web/open_website.py need nothing from here.
+# Fedora needs "sudo dnf install python3-tkinter", Ubuntu "sudo apt install python3-tk".
+
+pyserial==3.5                      # talks to the ESP8266 over USB
+opencv-python-headless==5.1.0.95   # reads the USB camera
+numpy==2.6.0                       # camera pictures, used by OpenCV
+pillow==13.0.0                     # draws the glass panels and the camera picture

@@ -160,6 +160,9 @@ def main():
     signal.signal(signal.SIGINT, signal.SIG_DFL)    # Ctrl+C in a terminal
     root = tk.Tk(className=NAME)
     root.title("Scale Calibrate")
+    icon = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon", "icon.png")
+    if os.path.exists(icon):    # the script also works without the folder
+        root.iconphoto(True, tk.PhotoImage(file=icon))
     try:
         server = Website(("127.0.0.1", PORT), Handler)
     except OSError:

@@ -9,9 +9,10 @@ build() {    # image, python, name of the app
   docker run --rm -i -v "$PWD":/project:ro -v "$PWD":/out "$1" bash -s <<EOF
 set -e
 mkdir /build && cd /build
-cp /project/open_website.py /project/find_calibrator.py .
+cp -r /project/open_website.py /project/find_calibrator.py /project/icon .
 $2 -m pip install -q pyinstaller==6.22.3 pyinstaller-hooks-contrib==2026.11 </dev/null
 $2 -m PyInstaller --noconfirm --log-level ERROR --onefile --windowed --noupx \
+  --icon icon/icon.ico --add-data icon/icon.png:icon \
   --name ScaleCalibrate open_website.py </dev/null
 install -m 755 -o $(id -u) -g $(id -g) dist/$3 /out/
 EOF

@@ -1,0 +1,145 @@
+SCALE TAPE CALIBRATOR - FOLDER GUIDE
+====================================
+
+This guide explains what each folder and file is for, and which one you need.
+README.md has the short instructions and the wiring.
+
+
+1. THE IDEA
+-----------
+
+You type a distance. A small board (ESP8266) turns it into motor steps, a
+driver (TB6600) gives the motor the power, and the scale tape moves. A USB
+camera shows the tape, and you write down the readings.
+
+    you  ->  website or app  ->  ESP8266  ->  TB6600  ->  motor  ->  scale tape
+
+The project has TWO versions of this:
+
+    WEB VERSION   folder scale_tape_web/
+                  The board makes its own website. Use this one if unsure.
+
+    USB VERSION   folder scale_tape_firmware/ and the files in the main folder
+                  A desktop app that talks to the board by USB cable.
+
+Important: a board holds only one firmware at a time (the firmware is the
+program inside the board). The app and the firmware must be of the same version.
+
+
+2. WHAT DO YOU WANT TO DO?
+--------------------------
+
+    Use the website with the camera, Linux    scale_tape_web/ScaleCalibrate
+    Use the website with the camera, Windows  scale_tape_web/ScaleCalibrate.exe
+    Use the website without the camera        browser: http://192.168.4.1
+    Use the desktop app, web version          scale_tape_web/scale_tape_web_app.py
+    Use the desktop app, USB version          scale_tape_emc_UI.py
+    Prepare a new board, web version          scale_tape_web/scale_tape_web.ino
+    Prepare a new board, USB version          scale_tape_firmware/scale_tape_firmware.ino
+    Find the board's address in your Wi-Fi    scale_tape_web/find_calibrator.py
+
+
+3. FIRST USE, STEP BY STEP (WEB VERSION)
+----------------------------------------
+
+    1. Open scale_tape_web/scale_tape_web.ino in the Arduino IDE and upload it
+       to the board. Do this once for each board.
+    2. Connect the computer to the Wi-Fi  ScaleCalibrate
+       Password:                          Scale#9865
+    3. Plug the USB camera into the same computer.
+    4. Double-click ScaleCalibrate (Linux) or ScaleCalibrate.exe (Windows).
+       The website opens in your browser.
+    5. Press "Show camera" and allow it.
+    6. Type a small distance, for example 2, and press Move.
+       Keep a hand near STOP: without end switches nothing stops the scale at
+       the end of the rail.
+    7. Type -2 to go back. Each move starts from where the scale is now.
+    8. Add your readings, fill in the instrument, press "Save as CSV".
+
+
+4. THE MAIN FOLDER
+------------------
+
+    README.md             Short instructions with pictures.
+    FOLDER_GUIDE.txt      This guide.
+    requirements.txt      Python packages the two desktop apps need.
+                          Install:  pip install -r requirements.txt
+    scale_tape_emc_UI.py  Desktop app of the USB version.
+    build_linux.sh        Makes one program file of that app: dist/ScaleTapeCalibration
+    test_motion.py        Checks Stop, Resume and Start again in that app.
+    test_save.py          Checks that readings are saved correctly.
+    test_ui.py            Checks its buttons, themes and animations.
+    .gitignore            List of files that git does not upload.
+
+
+5. scale_tape_web/   THE WEB VERSION
+------------------------------------
+
+  Program for the board. These four files belong together:
+
+    scale_tape_web.ino    Main program: Wi-Fi, website, USB commands. Upload this.
+    motion.h              Moves the motor. Holds the calibration values.
+    page.h                The website itself.
+    font.h                The lettering used on the website.
+
+  Programs for your computer:
+
+    ScaleCalibrate        One-click app for Linux.
+    ScaleCalibrate.exe    One-click app for Windows.
+    open_website.py       The source code of these two apps.
+    find_calibrator.py    Finds the board in your network. The apps use it too.
+    scale_tape_web_app.py Desktop app, by USB cable or Wi-Fi.
+    add_to_menu.sh        Linux: adds ScaleCalibrate with its icon to the app menu.
+    build_apps.sh         Makes both one-click apps again after a change.
+
+  Folders in it:
+
+    icon/                 App icon. icon.svg is the drawing, icon.ico is for
+                          Windows, icon.png for Linux and the app window.
+    preview/              Pictures and animations shown in the README.
+    test/                 Checks. test.cpp: motor code. test_app.py: desktop app.
+                          test_open_website.py: one-click app.
+
+
+6. scale_tape_firmware/   THE BOARD PROGRAM OF THE USB VERSION
+--------------------------------------------------------------
+
+    scale_tape_firmware.ino   Upload this for the USB version.
+    test/test.cpp             Checks this program on a computer.
+
+
+7. firmware_backup/   THE OLD PROGRAM, FOR REFERENCE
+----------------------------------------------------
+
+    board_firmware_recovered/  The original board program, recovered from the board.
+                               STOP and Resume do not work with it.
+    *.bin                      Full copies of old boards. Only on the computer
+                               where they were made, not on GitHub.
+
+
+8. FOLDERS THAT APPEAR BY THEMSELVES
+------------------------------------
+
+These are not on GitHub:
+
+    dist/                 The program made by build_linux.sh.
+    calibration_logs/     Readings saved by a desktop app. DO NOT DELETE without
+                          a copy: these are your records.
+    __pycache__/          Temporary Python files. Safe to delete.
+
+
+9. GOOD TO KNOW
+---------------
+
+    Calibration values    They are in TWO files: scale_tape_emc_UI.py and
+                          scale_tape_web/motion.h. Change both, then upload the
+                          firmware to the web version's board again.
+
+    Tests                 Run them after changing the code. They use a pretend
+                          board and never move the real scale.
+
+    Changed the website?  Upload scale_tape_web.ino again. The one-click apps
+                          stay the same.
+
+    Changed               Run scale_tape_web/build_apps.sh to make the one-click
+    open_website.py?      apps again. It needs Docker.
