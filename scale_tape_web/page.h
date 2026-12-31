@@ -87,8 +87,21 @@ main{padding-bottom:64px}
 .state b{font-weight:500}
 .swap{animation:swap .22s var(--out)}
 @keyframes swap{from{opacity:0;transform:translateY(4px)}}
+.readout>.btn{margin-top:16px}
+.hint{width:min(520px,100%);margin:16px auto 0;padding:12px 20px;border-radius:14px;text-align:left}
+.hint code{font:inherit;font-weight:500}
+.seeing{width:min(1136px,100% - 32px);margin:24px auto 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center}
+.seeing .big{font-size:clamp(56px,7.4vw,96px)}
+.cam{padding:8px;border-radius:20px;animation:enter .4s var(--out)}
+.view{position:relative;border-radius:12px;overflow:hidden;background:#16203f}
+.view video{display:block;width:100%;aspect-ratio:4/3;max-height:52vh;object-fit:contain}
+.view::before,.view::after{content:"";position:absolute;z-index:1;background:#ff7a45;box-shadow:0 0 0 1px #fff9}
+.view::before{left:50%;top:0;bottom:0;width:2px;margin-left:-1px} .view::after{top:50%;left:0;right:0;height:2px;margin-top:-1px}
+figcaption{display:flex;gap:8px;margin-top:8px}
+select{flex:1;min-width:0;height:40px;padding:0 12px;border:0;border-radius:12px;font:inherit;color:var(--ink);background:var(--fill);box-shadow:inset 0 0 0 1px var(--line)}
+option{color:#1b2a45;background:#fff}
 .rule{position:relative;height:192px;display:grid;place-items:center}
-.band{position:absolute;left:-2px;right:-2px;top:48px;height:96px}
+.band{position:absolute;left:0;right:0;border-width:1px 0;top:48px;height:96px}
 .band canvas{display:block;width:100%;height:100%;
   -webkit-mask:linear-gradient(90deg,#0000,#000 14%,#000 86%,#0000);mask:linear-gradient(90deg,#0000,#000 14%,#000 86%,#0000)}
 .lens{position:relative;width:192px;height:192px;border-radius:50%;
@@ -173,7 +186,7 @@ td:first-child{padding:0;color:var(--soft)}
   .slot:hover{background:var(--fill-hover)} .field:hover{border-color:var(--ink)}
 }
 @media(max-width:900px){
-  .sheet{grid-template-columns:1fr} .sheet>*+*{border-left:0;border-top:1px solid var(--line)}
+  .seeing{grid-template-columns:1fr;gap:0} .sheet{grid-template-columns:1fr} .sheet>*+*{border-left:0;border-top:1px solid var(--line)}
 }
 @media(max-width:640px){
   header{grid-template-columns:1fr auto;padding:16px 20px 0} .tabs{grid-row:2;grid-column:1/-1;justify-self:center}
@@ -214,10 +227,18 @@ td:first-child{padding:0;color:var(--soft)}
 
 <main>
 <div class="page" id="calibrate">
-  <section class="readout" aria-label="Position">
-    <div class="big num"><span id="position">0.0000</span><small>mm</small></div>
-    <div class="state num" role="status"><b id="state">Ready</b><span class="soft" id="target">No target yet</span></div>
-  </section>
+  <div class="top" id="top">
+    <figure class="cam glass" id="cam" hidden>
+      <div class="view"><video id="video" autoplay playsinline muted></video></div>
+      <figcaption><select id="cameras" aria-label="Camera"></select><button class="btn" id="hide">Hide</button></figcaption>
+    </figure>
+    <section class="readout" aria-label="Position">
+      <div class="big num"><span id="position">0.0000</span><small>mm</small></div>
+      <div class="state num" role="status"><b id="state">Ready</b><span class="soft" id="target">No target yet</span></div>
+      <button class="btn" id="see">Show camera</button>
+      <p class="hint glass" id="hint" role="status" hidden></p>
+    </section>
+  </div>
   <div class="rule">
     <div class="band glass"><canvas id="band" aria-hidden="true"></canvas></div>
     <div class="lens glass" id="bar" role="progressbar" aria-label="Move" aria-valuemin="0" aria-valuemax="100"><canvas id="lens" aria-hidden="true"></canvas>
@@ -357,7 +378,7 @@ function poll(delay = 0) {    // the scale stops by itself if this stays away fo
   }, delay);
 }
 
-async function act(path, body = { go: 1 }) {
+async function act(path, body) {
   try { show(await api(path, body)); poll(200); } catch (e) { failed(e); }
 }
 
@@ -373,8 +394,8 @@ async function stop() {
 $('stop').onclick = stop;
 addEventListener('keydown', e => { if (e.key === 'Escape' && now.state === 'moving') stop(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-$('resume').onclick = () => act('resume');
-$('again').onclick = () => act('again');
+$('resume').onclick = () => act('resume', { value: now.move });
+$('again').onclick = () => act('again', { value: now.move });
 
 let back = false;    // phones have no minus key on the number keyboard
 function direction(b) {
@@ -396,7 +417,7 @@ $('drive').onsubmit = e => {
   if (now.state === 'moving') return;
   const mm = $('mm').value.trim();
   if (!number(mm)) return toast(mm ? `"${mm}" is not a number. Write it like 12.5` : 'Enter a distance first.');
-  act('move', { mm: (back ? '-' : '') + mm });
+  act('move', { value: (back ? '-' : '') + mm });
 };
 
 // A glass scale slides under a lens that shows tenths of a millimetre. It follows
@@ -471,6 +492,68 @@ const scale = (() => {
     restart(position) { at = position; seen = 0; }
   };
 })();
+
+// ---------------------------------------------------------------- camera
+// The picture goes from the USB camera to this browser only, never to the scale.
+const video = $('video');
+let turn = 0;    // only the latest request may show its picture
+function cameraOn(on) {
+  $('cam').hidden = !on;
+  $('see').hidden = on;
+  $('top').classList.toggle('seeing', on);
+}
+function hideCamera(why = '') {
+  turn++;
+  video.srcObject?.getTracks().forEach(t => { t.onended = null; t.stop(); });
+  video.srcObject = null;
+  cameraOn(false);
+  $('hint').textContent = why;
+  $('hint').hidden = !why;
+}
+const camera = id => navigator.mediaDevices.getUserMedia(
+  { video: { width: { ideal: 1280 }, height: { ideal: 960 }, ...id && { deviceId: { exact: id } } } });
+const cameraList = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+
+async function showCamera(id) {
+  hideCamera();
+  if (!navigator.mediaDevices) {
+    $('hint').innerHTML = 'Browsers only allow a camera on <code>http://localhost</code>. On the computer with the camera, run <code>python3 open_website.py</code> and use the page it opens.';
+    $('hint').hidden = false;
+    return;
+  }
+  const mine = turn;
+  let stream;
+  try {
+    stream = await camera(id);    // the browser asks here
+    const all = await cameraList();    // names and ids are only known from here on
+    let used = stream.getVideoTracks()[0].getSettings().deviceId;
+    // First time: take the rig's USB camera, not the one in the laptop's lid
+    const rig = all.find(d => /05e3:0510|UVC PC Camera/i.test(d.label));
+    // By name: browsers may change the id
+    const wanted = all.find(d => d.deviceId === id) || all.find(d => d.label && d.label === store.get('camera')) || rig;
+    if (wanted && wanted.deviceId !== used) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
+      stream = await camera(used = wanted.deviceId);
+    }
+    if (mine !== turn) return stream.getTracks().forEach(t => t.stop());
+    $('cameras').replaceChildren(...all.map((d, i) => new Option(d.label || `Camera ${i + 1}`, d.deviceId, false, d.deviceId === used)));
+    if (id) store.set('camera', all.find(d => d.deviceId === used)?.label);
+    stream.getVideoTracks()[0].onended = () => hideCamera('The camera was unplugged. Plug it in and press Show camera.');
+    video.srcObject = stream;
+    cameraOn(true);
+  } catch (e) {
+    stream?.getTracks().forEach(t => t.stop());
+    if (mine === turn) hideCamera({
+      NotAllowedError: 'The camera is blocked. Allow it with the camera icon next to the address, then press Show camera.',
+      NotFoundError: 'No camera found. Plug it in and press Show camera.',
+      NotReadableError: 'Another program is using the camera. Close it, for example the Python app, and press Show camera.' }[e.name]
+      || 'The camera did not start: ' + e.message);
+  }
+}
+$('see').onclick = () => showCamera();
+$('hide').onclick = () => hideCamera();
+$('cameras').onchange = e => showCamera(e.target.value);
 
 // ---------------------------------------------------------------- readings
 const NAMES = ['Name', 'Sl. No.', 'Model / Type No.', 'Sensor', 'Location', 'Code No.', 'Make', 'Range', 'Resolution', 'Cal by'];

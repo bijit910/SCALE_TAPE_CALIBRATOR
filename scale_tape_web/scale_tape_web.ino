@@ -3,7 +3,11 @@
 //
 // Hotspot: ScaleCalibrate / Scale#9865, page at http://192.168.4.1
 // It also joins the Wi-Fi set on the Network page; find_calibrator.py finds it there.
-// Nothing works over USB except a message with the address (115200 baud).
+//
+// scale_tape_web_app.py may use the USB cable instead: one command per line at
+// 115200 baud (status, move 12.5, stop, resume, again), answered like the web API.
+// Web and USB are both served from loop(), one request at a time, and every answer
+// is the state of the one move there is. So all pages and the app always agree.
 
 #include <EEPROM.h>
 #include <ESP8266WebServer.h>
@@ -69,7 +73,7 @@ void updateWifi() {
   joined = now;
 
   unsigned long waited = millis() - joinStart;
-  if (joinSoon && waited > 500) {           // the reply has been sent by now
+  if (joinSoon && waited > 500 && motion.state != Motion::MOVING) {    // reply sent by now
     joinSoon = false;
     joinWifi();
   } else if (joining && waited > JOIN_TIME) {
@@ -94,6 +98,7 @@ void answerFinder() {
 // ------------------------------------------------------------ Web
 
 void sendJson(int code, const String &json) {
+  server.client().setTimeout(1000);    // a browser that is gone must not hold up STOP
   server.sendHeader("Cache-Control", "no-store");
   server.send(code, "application/json", json);
 }
@@ -111,7 +116,7 @@ String quoted(const char *text) {
   return out + "\"";
 }
 
-void sendStatus() {
+String statusJson() {
   static const char *const NAMES[] = {"idle", "moving", "stopped", "done", "end"};
   motion.heard();
   motion.update();
@@ -125,19 +130,59 @@ void sendStatus() {
            NAMES[motion.state], motion.moves, motion.returning ? "true" : "false",
            motion.lostContact ? "true" : "false", motion.desired,
            compensatedCommand(motion.desired), actualPosition(position), progress);
-  sendJson(200, json);
+  return json;
 }
 
-void move() {
-  const String text = server.arg("mm");
+// The actions return why they were refused, or nullptr.
+
+const char *move(const String &text) {
   char *end;
   double mm = strtod(text.c_str(), &end);
-  if (motion.state == Motion::MOVING) return refuse("The scale is already moving.");
-  if (end == text.c_str() || *end || !isfinite(mm)) return refuse("Enter a number.");
-  if (fabs(mm) < 0.001) return refuse("Enter a distance other than 0.");
-  if (fabs(mm) > MAX_MOVE_MM) return refuse("One move can be 1000 mm at most.");
+  if (motion.state == Motion::MOVING) return "The scale is already moving.";
+  if (end == text.c_str() || *end || !isfinite(mm)) return "Enter a number.";
+  if (fabs(mm) < 0.001) return "Enter a distance other than 0.";
+  if (fabs(mm) > MAX_MOVE_MM) return "One move can be 1000 mm at most.";
   motion.start(mm);
-  sendStatus();
+  return nullptr;
+}
+
+const char *stop(const String &) {
+  motion.stop();
+  return nullptr;
+}
+
+// `seen` is the number of the move the user was looking at
+const char *proceed(const String &seen, bool again) {
+  if (seen.length() && (unsigned)seen.toInt() != motion.moves)
+    return "The scale has been moved from somewhere else.";
+  if (again) motion.startAgain();
+  else motion.resume();
+  return nullptr;
+}
+const char *resume(const String &seen) { return proceed(seen, false); }
+const char *startAgain(const String &seen) { return proceed(seen, true); }
+
+struct Action { const char *name; const char *(*run)(const String &); };
+const Action ACTIONS[] = {{"move", move}, {"stop", stop}, {"resume", resume}, {"again", startAgain}};
+
+void answerUsb() {
+  static String line;
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c != '\n') {
+      if (line.length() > 40) line = "?";    // never act on part of a line
+      if (c != '\r') line += c;
+      continue;
+    }
+    int space = line.indexOf(' ');
+    String name = space < 0 ? line : line.substring(0, space);
+    String value = space < 0 ? String() : line.substring(space + 1);
+    line = "";
+    const char *error = name == "status" ? nullptr : "Unknown command.";
+    for (const Action &a : ACTIONS)
+      if (name == a.name) error = a.run(value);
+    Serial.println(error ? String("{\"error\":\"") + error + "\"}" : statusJson());
+  }
 }
 
 void sendNetwork() {
@@ -203,7 +248,7 @@ void saveNetwork() {
 }
 
 // Other web sites cannot set this header, so they cannot move the scale.
-void onPost(const char *path, void (*action)()) {
+void onPost(const char *path, std::function<void()> action) {
   server.on(path, HTTP_POST, [action]() {
     if (server.header("X-Scale") != "1") return refuse("Use the calibrator's own page.");
     action();
@@ -241,12 +286,13 @@ void setup() {
     server.sendHeader("Cache-Control", "max-age=31536000, immutable");
     server.send_P(200, "font/woff2", (const char *)FONT, sizeof(FONT));
   });
-  server.on("/api/status", HTTP_GET, sendStatus);
+  server.on("/api/status", HTTP_GET, []() { sendJson(200, statusJson()); });
   server.on("/api/network", HTTP_GET, sendNetwork);
-  onPost("/api/move", move);
-  onPost("/api/stop", []() { motion.stop(); sendStatus(); });
-  onPost("/api/resume", []() { motion.resume(); sendStatus(); });
-  onPost("/api/again", []() { motion.startAgain(); sendStatus(); });
+  for (const Action &a : ACTIONS)
+    onPost((String("/api/") + a.name).c_str(), [&a]() {
+      if (const char *error = a.run(server.arg("value"))) refuse(error);
+      else sendJson(200, statusJson());
+    });
   onPost("/api/network", saveNetwork);
   server.onNotFound([]() { server.send(404, "text/plain", "Not found"); });
   server.collectHeaders("X-Scale");
@@ -261,6 +307,7 @@ void setup() {
 
 void loop() {
   server.handleClient();
+  answerUsb();
   motion.update();
   updateWifi();
   answerFinder();

@@ -42,7 +42,7 @@ struct Motion {
   volatile bool running = false, atEnd = false, silent = false;
   volatile uint32_t silentTicks = 0;
   volatile bool high = false;
-  int pressed = 0;
+  volatile int pressed = 0;
 
   __attribute__((always_inline)) inline void tick() {
     if (high) {
@@ -57,7 +57,8 @@ struct Motion {
       silent = true;
       running = false;
     } else if (digitalRead(dir > 0 ? END_PLUS_PIN : END_MINUS_PIN) == LOW) {
-      if (++pressed >= 3) {    // three times, so noise does not count
+      pressed = pressed + 1;
+      if (pressed >= 3) {      // three times, so noise does not count
         atEnd = true;
         running = false;
       }

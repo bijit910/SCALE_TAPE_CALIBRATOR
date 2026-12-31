@@ -48,9 +48,9 @@ Submit Data saves to `calibration_logs/` next to the program you run.
 ## Web version (no app needed)
 
 `scale_tape_web/` is a different firmware: the ESP8266 serves its own web page,
-with the same wiring, speed and calibration values. Use either this or
-`scale_tape_firmware/`; the Python app does not work with this one. The ESP8266
-cannot show the USB camera.
+with the same wiring, speed and calibration values. A board has either this or
+`scale_tape_firmware/`. This one works with `scale_tape_web/scale_tape_web_app.py`,
+not with `scale_tape_emc_UI.py`.
 
 ![Calibrate page during a move](scale_tape_web/preview/calibrate-light.png)
 
@@ -62,15 +62,30 @@ Network page and phone.
 2. Join the hotspot **ScaleCalibrate**, password **Scale#9865**, and open
    http://192.168.4.1
 3. On the Network page enter your Wi-Fi; the saved one is only a placeholder.
-4. On a computer in that Wi-Fi, `python3 find_calibrator.py` prints the address.
+4. On a computer in that Wi-Fi, `python3 scale_tape_web/find_calibrator.py`
+   prints the address.
 
-- The motor stops if no page has been in contact for 3 seconds: browser closed,
+**With the USB camera:** plug it into the computer you use for the website, join
+the same Wi-Fi or the hotspot, and run
+
+    python3 scale_tape_web/open_website.py
+
+It opens the website at http://localhost:8765. Press *Show camera* and allow it.
+Browsers do not allow a camera at the board's own address. Only Python is needed.
+
+**Desktop app:** `python3 scale_tape_web/scale_tape_web_app.py` works by USB cable
+or, without one, over the network, also while the website is open. Both show the
+same move; the board accepts one move at a time.
+
+
+- The motor stops if no page or app has been in contact for 3 seconds: browser closed,
   phone locked, Wi-Fi lost. Resume continues the move.
 - There is no login: anyone on the same Wi-Fi or hotspot can move the scale.
 - Readings stay in the browser until you save them as a CSV file.
 - If the calibration changes, change it in `scale_tape_emc_UI.py` **and**
   `scale_tape_web/motion.h`.
 
-Test of the motor control:
+Tests of the motor control and of the app's link:
 
+    python3 scale_tape_web/test/test_app.py
     g++ -o /tmp/webtest scale_tape_web/test/test.cpp && /tmp/webtest
