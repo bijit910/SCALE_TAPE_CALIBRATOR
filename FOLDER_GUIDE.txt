@@ -96,6 +96,7 @@ program inside the board). The app and the firmware must be of the same version.
 
     icon/                 App icon. icon.svg is the drawing, icon.ico is for
                           Windows, icon.png for Linux and the app window.
+                          logo.png is the company logo in the desktop apps.
     preview/              Pictures and animations shown in the README.
     test/                 Checks. test.cpp: motor code. test_app.py: desktop app.
                           test_open_website.py: one-click app.

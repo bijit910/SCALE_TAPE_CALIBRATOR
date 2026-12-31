@@ -1,14 +1,13 @@
 // The whole web page: no internet needed, so everything is in here and in font.h.
 #pragma once
 const char PAGE[] PROGMEM = R"PAGE(<!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Scale Calibrate</title>
+<title>EMC Scale Tape Calibrator</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23b4d3ea'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23ffa67e'/%3E%3C/svg%3E">
 <link rel="preload" href="/font.woff2" as="font" type="font/woff2" crossorigin>
-<script>try{document.documentElement.dataset.theme=localStorage.theme||'light'}catch(e){}</script>
 <style>
 @font-face{font-family:Hanken;src:url(/font.woff2) format("woff2");font-weight:300 600;font-display:swap}
 :root{
@@ -57,6 +56,7 @@ button{cursor:pointer;border:0;background:none;touch-action:manipulation}
   box-shadow:inset 0 1px 0 var(--shine),0 24px 48px -24px var(--shade)}
 
 /* top */
+.brand{display:flex;align-items:center;gap:12px}
 header{max-width:1200px;margin:auto;padding:24px 32px 0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
 .end{display:flex;justify-content:flex-end;align-items:center;gap:20px}
 .link.on::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:var(--good)}
@@ -189,7 +189,8 @@ td:first-child{padding:0;color:var(--soft)}
   .seeing{grid-template-columns:1fr;gap:0} .sheet{grid-template-columns:1fr} .sheet>*+*{border-left:0;border-top:1px solid var(--line)}
 }
 @media(max-width:640px){
-  header{grid-template-columns:1fr auto;padding:16px 20px 0} .tabs{grid-row:2;grid-column:1/-1;justify-self:center}
+  header{grid-template-columns:1fr auto;padding:16px 20px 0}
+  .brand{font-size:15px;line-height:19px;gap:8px} .brand img{width:auto;height:32px} .link{white-space:nowrap} .tabs{grid-row:2;grid-column:1/-1;justify-self:center}
   .end{gap:12px} main{padding-bottom:120px}
   .readout{padding-top:16px} .state{flex-direction:column;align-items:center}
   .sky .sun{left:56%;top:22vh;width:52vw}
@@ -216,7 +217,7 @@ td:first-child{padding:0;color:var(--soft)}
   </svg>
 </div>
 <header>
-  <h1>Scale Calibrate</h1>
+  <h1 class="brand"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAOYAAACJCAMAAAAPFrQGAAAAwFBMVEX9/v5mmMpcmdJslrn////R5/aVttKHqcfa8/6sxda31urF2+x2o8etyuOmvM/O1diQprWttrhpjbLj6u2cwdZ6obvFy8yFm63///////////+kra9dkrtljsOHlZ2YuuH///////////+XwuhboNZejcO94PNcjbpdm+Fxip2YsLthneN6q+O5wL+/0tmBncTb4d8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAa3aoYAAAAQHRSTlP+////Av////////////////////////9myof//////zpXuf//////////////////AAAAAAAAAAAAAAAAAAAAaNwLGgAADChJREFUeNrlXeli2zYSJoUAIACSoijJ8iHHTXO12ba77/90OwOAJHiKt1h7fuSwY4Uf5z4w8D7V6Mvz05P3r6Wnp+cvdUxe5e+P/2KEDtbHTpjP3ruh51aYj967osdmmL9774x+b4D5m/cO6bcqzEfvXdJjGeY7RZnj9N6vxLpya2B675gKmKNsbEDpDxlFJ8ZYiOQbCsk55By+yISQktJgE/bWG6WYAY0YD0Oi6Xq97gxE4pMqnZNfv+J/6L3V0xsqslQJRlLi14gQX3NRREBSykggMZYkyeXz5ySJxf54N7H1hkR4gQIm+qnFhSzc7RByyFmkBTRoENEApJvuhYgPSGJP7xH3ef2ZCRhDBFbi4JkzoWi/Rz+q/YM4vBwO++NxZXZ6/TQzUOJMEGNG2towIYfz5kgfDi8vwNXjitrpfeqReYHByfiXgwxZNEH8jvs9CPHDSgL8BDBvgzSMtCi/AcifhMkZnhDZ+vcqdumT9+XWszBOSM5D+JXMgzH7+D2YpcWZ+sV7vsFJThxJRWHlcz8VFYvb32evUzUVI5lCWtMayiUeaC+WVdSnLpiUkQylNUA8Wix2A+E9PBwXg9lOkpNCYDXQhZVof3iJ1cqhQyDD1IJEM7vzCZeLh+GgpolYM0yiWis1yv8gUHJm6+QadEnh7USJpofL9d4wsvS4FsrQiesIWzXgpiL5HC//PwaMmBg9R7l6crxPPh/2C/8fMQkzA6stLLtDWnzcHy4vi0YNChxJjhJw8vsk/8eH5JKoxeSIcgPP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" width="67" height="40" alt="">EMC Scale Tape Calibrator</h1>
   <nav class="tabs" id="tabs"><button class="chosen" data-page="calibrate" aria-current="page">Calibrate</button><button data-page="network">Network</button></nav>
   <div class="end"><span class="link" id="link" role="status">Connecting</span>
   <button class="theme glass" id="theme" role="switch" aria-label="Dark mode">
@@ -717,7 +718,6 @@ $('theme').setAttribute('aria-checked', dark());
 $('theme').onclick = () => {
   root.dataset.theme = dark() ? 'light' : 'dark';
   $('theme').setAttribute('aria-checked', dark());
-  try { localStorage.theme = root.dataset.theme } catch {}
   scale.colors();
 };
 

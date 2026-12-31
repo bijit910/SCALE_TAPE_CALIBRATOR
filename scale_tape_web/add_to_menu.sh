@@ -9,7 +9,7 @@ mkdir -p "$(dirname "$entry")"
 cat > "$entry" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Scale Calibrate
+Name=EMC Scale Tape Calibrator
 Comment=Opens the scale calibrator's website with the camera
 Exec="$here/ScaleCalibrate"
 Icon=$here/icon/icon.png
